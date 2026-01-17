@@ -1,0 +1,77 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:6.0
+    container_name: timetravel-mongo
+    restart: unless-stopped
+    ports:
+      - "27018:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: secret
+      MONGO_INITDB_DATABASE: timetravel
+    volumes:
+      - mongodb_data:/data/db
+      - ./mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
+    networks:
+      - timetravel-network
+
+  api:
+    build: .
+    container_name: timetravel-api
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: development
+      MONGODB_URI: mongodb://admin:secret@mongodb:27017/timetravel?authSource=admin
+      JWT_SECRET: votre_secret_jwt_tres_securise
+      PORT: 3000
+    depends_on:
+      - mongodb
+    volumes:
+      - ./logs:/app/logs
+    networks:
+      - timetravel-network
+    command: >
+      sh -c "
+      npm start
+      "
+
+  test:
+    build: .
+    container_name: timetravel-test
+    restart: "no"
+    environment:
+      NODE_ENV: test
+      MONGODB_TEST_URI: mongodb://admin:secret@mongodb:27017/timetravel-test?authSource=admin
+      JWT_SECRET: test_secret
+    depends_on:
+      - mongodb
+    networks:
+      - timetravel-network
+    command: npm test
+
+  seed:
+    build: .
+    container_name: timetravel-seed
+    environment:
+      NODE_ENV: development
+      MONGODB_URI: mongodb://admin:secret@mongodb:27017/timetravel?authSource=admin
+      SEED_RESET: "true"
+    depends_on:
+      - mongodb
+    networks:
+      - timetravel-network
+    command: ["node", "scripts/seed.js"]
+
+
+volumes:
+  mongodb_data:
+
+networks:
+  timetravel-network:
+    driver: bridge
+
+
